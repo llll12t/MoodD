@@ -1,0 +1,18 @@
+{
+  "name": "MoodD — Smart Composition Camera",
+  "short_name": "MoodD",
+  "description": "แอพช่วยแนะนำกรอบถ่ายรูปและจัดองค์ประกอบภาพสำหรับ iPhone",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F6F6F5",
+  "theme_color": "#F6F6F5",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

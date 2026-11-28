@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="MoodD" />
+  <meta name="theme-color" content="#F6F6F5" />
+  <title>MoodD — Smart Composition Camera</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="top-hud">
+      <div class="top-bar">
+        <div class="brand-group">
+          <span class="brand-title">MoodD</span>
+          <button id="aspectBtn" class="badge-btn" title="สัดส่วนภาพ">เต็มจอ</button>
+        </div>
+
+        <div class="tool-group">
+          <button id="blurToggleBtn" class="pill-btn" title="เบลอหลัง">
+            <span class="dot-indicator"></span>
+            <span id="blurLabel">เบลอ</span>
+          </button>
+          <button id="timerBtn" class="icon-btn" title="ตั้งเวลาถ่าย" aria-label="ตั้งเวลาถ่าย">
+            <svg viewBox="0 0 24 24" class="btn-svg"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5M9 2h6"/></svg>
+            <span id="timerLabel" class="timer-badge hidden">3</span>
+          </button>
+          <button id="flipBtn" class="icon-btn" title="กลับด้านกรอบซ้าย-ขวา" aria-label="กลับด้านกรอบ">
+            <svg viewBox="0 0 24 24" class="btn-svg"><path d="M8 7H20m0 0l-4-4m4 4l-4 4M16 17H4m0 0l4 4m-4-4l4-4"/></svg>
+          </button>
+          <button id="opacityBtn" class="icon-btn" title="ปรับความชัดกรอบ" aria-label="ปรับความชัดกรอบ">
+            <svg viewBox="0 0 24 24" class="btn-svg"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Expandable Blur Panel -->
+      <div id="blurPanel" class="sub-panel hidden">
+        <div class="seg-group">
+          <button class="seg-btn active" data-blur-mode="off">ปิด</button>
+          <button class="seg-btn" data-blur-mode="focus">โฟกัสจุด</button>
+          <button class="seg-btn" data-blur-mode="portrait">AI ตัดตัวคน</button>
+        </div>
+        <div class="slider-row">
+          <span>ความเบลอ</span>
+          <input id="blurSlider" type="range" min="10" max="100" value="55" />
+          <span id="blurValue">55%</span>
+        </div>
+        <p id="blurHint" class="panel-hint">แตะที่หน้าจอกล้องเพื่อย้ายจุดโฟกัสได้ (ประมวลผลเมื่อกดถ่าย)</p>
+      </div>
+
+      <!-- Expandable Opacity Panel -->
+      <div id="opacityPanel" class="sub-panel hidden">
+        <div class="slider-row">
+          <span>ความชัดกรอบ</span>
+          <input id="opacitySlider" type="range" min="0" max="100" value="85" />
+          <span id="opacityValue">85%</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Rounded Camera Card Viewport -->
+    <main id="viewport" class="camera-stage">
+      <div class="camera-card">
+        <video id="cameraVideo" class="camera-video" autoplay playsinline muted></video>
+        <div id="filmVignette" class="film-vignette"></div>
+
+        <!-- Aspect Ratio Crop Frame -->
+        <div id="cropMask" class="crop-mask">
+          <div id="cropFrame" class="crop-frame">
+            <svg id="framingOverlay" class="framing-overlay" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+            <div id="focusRing" class="focus-ring hidden"></div>
+          </div>
+        </div>
+
+        <!-- Floating Tip Pill inside Viewfinder -->
+        <div class="tip-wrap">
+          <div id="tipPill" class="tip-pill">วางดวงตาใกล้เส้น 1/3 ด้านบน และเปิดพื้นที่อีกฝั่ง</div>
+        </div>
+
+        <!-- Active Mode & Filter Subtle Status Pill at Bottom of Viewfinder -->
+        <div class="status-chips-wrap">
+          <span id="activeModeChip" class="mini-status-chip">ถ่ายคนเดียว • ยืนจุดตัด 1/3</span>
+          <span id="activeFilterChip" class="mini-status-chip accent hidden">Leica Classic</span>
+        </div>
+
+        <!-- Shutter Flash -->
+        <div id="shutterFlash" class="shutter-flash"></div>
+
+        <!-- Timer Countdown -->
+        <div id="countdownOverlay" class="countdown-overlay hidden">3</div>
+
+        <!-- Camera Permission / Error State -->
+        <div id="cameraFallback" class="camera-fallback hidden">
+          <div class="fallback-card">
+            <div class="fallback-icon">
+              <svg viewBox="0 0 24 24" class="fallback-svg"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </div>
+            <h2>ไม่สามารถเปิดกล้องได้</h2>
+            <p id="fallbackMessage">กรุณาอนุญาตการใช้งานกล้องใน Safari และเปิดผ่าน HTTPS</p>
+            <button id="retryCameraBtn" class="btn-primary">ลองเปิดกล้องอีกครั้ง</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Light Studio Control Deck -->
+    <footer class="bottom-hud">
+      <!-- Slide-out Drawer: Shooting Modes (5 Categories + 15 Templates) -->
+      <div id="modeDrawer" class="deck-card slide-drawer hidden">
+        <div id="categoryStrip" class="scroll-strip category-strip"></div>
+        <div id="templateStrip" class="scroll-strip template-strip"></div>
+      </div>
+
+      <!-- Slide-out Drawer: Leica Film Filters with Sample Thumbnails -->
+      <div id="filterDrawer" class="deck-card slide-drawer hidden">
+        <div id="filterStrip" class="scroll-strip filter-thumb-strip"></div>
+      </div>
+
+      <!-- Compact Symmetrical 5-Button Shutter Dock -->
+      <div class="shutter-row">
+        <button id="lastPhotoBtn" class="dock-btn thumb-btn" title="ดูรูปล่าสุด" aria-label="ดูรูปล่าสุด">
+          <img id="lastPhotoImg" class="hidden" alt="รูปล่าสุด" />
+          <svg id="lastPhotoPlaceholder" viewBox="0 0 24 24" class="btn-svg"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+        </button>
+
+        <button id="modeToggleBtn" class="dock-btn" title="โหมดการถ่ายและกรอบ" aria-label="โหมดการถ่าย">
+          <svg viewBox="0 0 24 24" class="btn-svg"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="2.5"/></svg>
+          <span class="dock-dot"></span>
+        </button>
+
+        <button id="shutterBtn" class="shutter-btn" aria-label="ถ่ายรูป">
+          <span class="shutter-inner"></span>
+        </button>
+
+        <button id="filterToggleBtn" class="dock-btn" title="ฟิลเตอร์ฟิล์ม Leica" aria-label="ฟิลเตอร์ฟิล์ม">
+          <svg viewBox="0 0 24 24" class="btn-svg"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/></svg>
+          <span id="filterDot" class="dock-dot"></span>
+        </button>
+
+        <button id="switchCamBtn" class="dock-btn round-btn" title="สลับกล้องหน้า/หลัง" aria-label="สลับกล้อง">
+          <svg viewBox="0 0 24 24" class="btn-svg"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>
+        </button>
+      </div>
+    </footer>
+
+    <!-- Captured Photo Preview Modal (Clean — Shoot & Save directly) -->
+    <div id="previewModal" class="preview-modal hidden">
+      <div class="preview-header">
+        <span id="previewStatus" class="preview-title">พรีวิวภาพ</span>
+      </div>
+
+      <div class="preview-stage">
+        <canvas id="previewCanvas" class="preview-canvas"></canvas>
+        <div id="processingBadge" class="processing-badge hidden">กำลังประมวลผลเบลอหลัง...</div>
+      </div>
+
+      <div class="preview-actions">
+        <button id="closePreviewBtn" class="preview-action-btn">ถ่ายใหม่</button>
+        <button id="savePhotoBtn" class="preview-action-btn accent">บันทึก / แชร์</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./templates.js"></script>
+  <script src="./overlays.js"></script>
+  <script src="./filters.js"></script>
+  <script src="./blur.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
